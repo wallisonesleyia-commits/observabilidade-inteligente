@@ -1,0 +1,176 @@
+{
+  "name": "Observabilidade — 2. Servidor MCP",
+  "nodes": [
+    {
+      "id": "4b0b5131-111c-446f-a806-c977b07596e6",
+      "name": "Servidor MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2.1,
+      "position": [
+        64,
+        112
+      ],
+      "parameters": {
+        "authentication": "bearerAuth",
+        "path": "observabilidade",
+        "instructions": "Ferramentas somente de leitura para investigar falhas em automações. Consulte os logs para confirmar o problema e os incidentes para verificar recorrência."
+      },
+      "webhookId": "a679e145-5086-4c1b-85d8-7efa6354f744",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "MCP Observabilidade"
+        }
+      }
+    },
+    {
+      "id": "4eac321d-d6e4-4aa7-a50d-4a52e83a54bf",
+      "name": "consultar_logs",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        336
+      ],
+      "parameters": {
+        "toolDescription": "Consulta os registros de execução das automações. Retorna total, falhas, taxa de falha, duração média e erros agrupados por código, com primeira e última ocorrência. Use para confirmar se um problema está acontecendo agora.",
+        "method": "POST",
+        "url": "https://SEU-PROJETO.supabase.co/rest/v1/rpc/query_logs",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "p_workflow",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('workflow', 'Nome ou parte do nome do workflow, como sync-crm-erp. Envie texto vazio para consultar todos.') }}"
+            },
+            {
+              "name": "p_hours",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('horas', 'Período em horas, de 1 a 168. Use 24 se o usuário não informar.', 'number') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    },
+    {
+      "id": "a81fd821-742e-4867-8006-918acdfc842e",
+      "name": "buscar_incidentes",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        112,
+        336
+      ],
+      "parameters": {
+        "toolDescription": "Busca incidentes anteriores e abertos, com causa raiz e solução aplicada. Use para identificar falhas recorrentes e evitar abrir incidente duplicado.",
+        "method": "POST",
+        "url": "https://SEU-PROJETO.supabase.co/rest/v1/rpc/search_incidents",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "p_term",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('termo', 'Palavras-chave do problema ou nome do workflow. Envie texto vazio para listar os mais recentes.') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    },
+    {
+      "id": "ef9175ed-5424-4e5c-b6e0-59b56487863a",
+      "name": "consultar_indicadores",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        384,
+        336
+      ],
+      "parameters": {
+        "toolDescription": "Retorna os indicadores do próprio agente de observabilidade: execuções, falhas, tempo de resposta, confiança e avaliações. Não traz dados das automações monitoradas.",
+        "method": "POST",
+        "url": "https://SEU-PROJETO.supabase.co/rest/v1/rpc/get_metrics",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "p_days",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('dias', 'Período em dias. Use 7 se o usuário não informar.', 'number') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "consultar_logs": {
+      "ai_tool": [
+        [
+          {
+            "node": "Servidor MCP",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_incidentes": {
+      "ai_tool": [
+        [
+          {
+            "node": "Servidor MCP",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_indicadores": {
+      "ai_tool": [
+        [
+          {
+            "node": "Servidor MCP",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [],
+  "pinData": {}
+}

@@ -1,0 +1,104 @@
+{
+  "name": "Observabilidade — 4. Tratamento de erros",
+  "nodes": [
+    {
+      "id": "49ef121a-1508-47a3-ab57-70fd29d363f0",
+      "name": "Falha em workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8e24eb40-dba7-4237-9ae4-5f2e154e1f4e",
+      "name": "Registrar erro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://SEU-PROJETO.supabase.co/rest/v1/rpc/log_workflow_error",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_workflow: $json.workflow?.name ?? 'desconhecido', p_execution: String($json.execution?.id ?? ''), p_node: $json.execution?.lastNodeExecuted ?? '', p_message: $json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'Sem mensagem' }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    },
+    {
+      "id": "9ff94077-dce0-4708-b364-e5a90eca6df4",
+      "name": "Alertar no Discord",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🚨 **{{ $('Falha em workflow').item.json.workflow?.name }}** falhou no nó `{{ $('Falha em workflow').item.json.execution?.lastNodeExecuted }}`\n{{ ($('Falha em workflow').item.json.execution?.error?.message ?? 'Sem mensagem').slice(0, 500) }}\n{{ $('Falha em workflow').item.json.execution?.url ?? '' }}",
+        "options": {
+          "username": "Observabilidade"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "webhookId": "d88b1720-8e2e-4edf-9782-abbc0a53f20f",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Discord #alertas"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Falha em workflow": {
+      "main": [
+        [
+          {
+            "node": "Registrar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar erro": {
+      "main": [
+        [
+          {
+            "node": "Alertar no Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [],
+  "pinData": {}
+}

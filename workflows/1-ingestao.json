@@ -1,0 +1,222 @@
+{
+  "name": "Observabilidade — 1. Ingestão da base de conhecimento",
+  "nodes": [
+    {
+      "id": "8c86678f-1256-4221-b722-16930b5d3081",
+      "name": "Iniciar ingestão",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e13229e7-db6b-49d0-895a-ec449a80e6e1",
+      "name": "Buscar documentos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://SEU-PROJETO.supabase.co/rest/v1/documents?select=id,title,content&order=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    },
+    {
+      "id": "20ce5c3f-ea37-4233-ad6c-5a87e1537e2d",
+      "name": "Dividir em trechos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const MAX_CHARS = 1200;\nconst { id, title } = $json;\nconst content = $json.content.replace(/\\r/g, '');\n\n// Cada seção \"##\" vira um trecho; seções longas são quebradas por parágrafo.\nconst chunks = content.split(/^## /m).filter((part) => part.trim()).flatMap((part) => {\n  const [heading, ...lines] = part.split('\\n');\n  const pieces = [''];\n  for (const paragraph of lines.join('\\n').trim().split(/\\n\\n+/)) {\n    const last = pieces[pieces.length - 1];\n    if (last && last.length + paragraph.length > MAX_CHARS) pieces.push(paragraph);\n    else pieces[pieces.length - 1] = last ? last + '\\n\\n' + paragraph : paragraph;\n  }\n  return pieces.map((text) => ({ section: heading.trim(), content: text }));\n}).map((chunk, index) => ({ document_id: id, chunk_index: index, ...chunk }));\n\nreturn { json: { chunks, input: chunks.map((c) => title + '. ' + c.section + '. ' + c.content) } };"
+      }
+    },
+    {
+      "id": "9e5d8e4b-0100-49f7-a46b-a1e0905580f4",
+      "name": "Gerar embeddings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://SEU-PROJETO.supabase.co/functions/v1/embed",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ input: $json.input }) }}",
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    },
+    {
+      "id": "8bf8c45b-7569-47e4-8b8e-033444852b41",
+      "name": "Associar vetores",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const { chunks } = $('Dividir em trechos').item.json;\nif ($json.embeddings.length !== chunks.length) throw new Error('Quantidade de embeddings diferente da quantidade de trechos');\nreturn { json: { chunks: chunks.map((chunk, i) => ({ ...chunk, embedding: $json.embeddings[i] })) } };"
+      }
+    },
+    {
+      "id": "2d7a96cd-bb3d-4448-ab91-26e13cfa629d",
+      "name": "Gravar na base vetorial",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1248,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://SEU-PROJETO.supabase.co/rest/v1/rpc/replace_chunks",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_chunks: $json.chunks }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "SELECIONE_NO_N8N",
+          "name": "Supabase Observabilidade"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar ingestão": {
+      "main": [
+        [
+          {
+            "node": "Buscar documentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar documentos": {
+      "main": [
+        [
+          {
+            "node": "Dividir em trechos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dividir em trechos": {
+      "main": [
+        [
+          {
+            "node": "Gerar embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar embeddings": {
+      "main": [
+        [
+          {
+            "node": "Associar vetores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Associar vetores": {
+      "main": [
+        [
+          {
+            "node": "Gravar na base vetorial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [
+    {
+      "id": "670bd7a6-d4e9-4408-a421-eec5a0067d27",
+      "name": "Preparar trechos",
+      "nodeNames": [
+        "Buscar documentos",
+        "Dividir em trechos"
+      ],
+      "description": "Lê os documentos e divide cada um por seção."
+    },
+    {
+      "id": "eddc7a18-ca33-4a6e-b0a5-8897ffdb90f1",
+      "name": "Indexar vetores",
+      "nodeNames": [
+        "Gerar embeddings",
+        "Associar vetores",
+        "Gravar na base vetorial"
+      ],
+      "description": "Gera embeddings de 384 dimensões e substitui os trechos antigos no pgvector."
+    }
+  ],
+  "pinData": {}
+}
